@@ -1,5 +1,5 @@
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { CircuitComponent, ToolType, XY } from '../types';
 
 interface DragState {
@@ -14,11 +14,12 @@ export const useMove = (
   components: CircuitComponent[],
   selectedComponentIds: string[],
   selectComponent: (id: string, multi: boolean) => void,
-  updateComponents: (updates: { id: string, updates: Partial<CircuitComponent> }[]) => void,
+  moveComponents: (updates: { id: string, updates: Partial<CircuitComponent> }[]) => void,
   gridSize: number,
   saveSnapshot: () => void
 ) => {
   const [dragState, setDragState] = useState<DragState | null>(null);
+  const lastSnappedPositionRef = useRef<{ x: number; y: number } | null>(null);
 
   const startMove = useCallback((id: string, startPos: XY) => {
     if (activeTool !== ToolType.MOVE) return;
@@ -48,6 +49,7 @@ export const useMove = (
       startY: startPos.y,
       initialPositions
     });
+    lastSnappedPositionRef.current = null;
   }, [activeTool, components, selectedComponentIds, selectComponent, saveSnapshot]);
 
   const updateMove = useCallback((currentPos: XY) => {
@@ -66,6 +68,10 @@ export const useMove = (
     // Snap primary component to Grid
     const newSnappedX = Math.round(targetX / gridSize) * gridSize;
     const newSnappedY = Math.round(targetY / gridSize) * gridSize;
+
+    const lastSnapped = lastSnappedPositionRef.current;
+    if (lastSnapped?.x === newSnappedX && lastSnapped?.y === newSnappedY) return;
+    lastSnappedPositionRef.current = { x: newSnappedX, y: newSnappedY };
     
     // Calculate the snapped delta to apply to all other components to keep relative positions
     const snappedDx = newSnappedX - primaryInitial.x;
@@ -84,12 +90,13 @@ export const useMove = (
     });
 
     if (updates.length > 0) {
-        updateComponents(updates);
+        moveComponents(updates);
     }
-  }, [dragState, activeTool, gridSize, updateComponents]);
+  }, [dragState, activeTool, gridSize, moveComponents]);
 
   const endMove = useCallback(() => {
     setDragState(null);
+    lastSnappedPositionRef.current = null;
   }, []);
 
   return {

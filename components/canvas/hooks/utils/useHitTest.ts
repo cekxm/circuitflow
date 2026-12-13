@@ -48,8 +48,8 @@ export const useHitTest = ({ components, customDefinitions, lastNetlistResult }:
         
         // Check Body
         for (const comp of components) {
-            // Simple bounding box check (approximate 40x40 area around center)
-            if (x > comp.x - 20 && x < comp.x + 20 && y > comp.y - 20 && y < comp.y + 20) {
+            // Match the 100x100 component interaction area used by the canvas node.
+            if (x > comp.x - 50 && x < comp.x + 50 && y > comp.y - 50 && y < comp.y + 50) {
                 return { type: 'component', id: comp.id };
             }
         }

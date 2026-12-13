@@ -7,6 +7,7 @@ import { useCircuit } from '../../../context/CircuitContext';
 interface ProbeHighlightLayerProps {
     components: CircuitComponent[];
     hoveredObject: { type: 'component' | 'node', id: string, subId?: string } | null;
+    hoveredWireId?: string | null;
     probeMode: ProbeMode;
     probeStart: { x: number, y: number } | null;
     probeEnd: { x: number, y: number } | null;
@@ -15,11 +16,12 @@ interface ProbeHighlightLayerProps {
 export const ProbeHighlightLayer: React.FC<ProbeHighlightLayerProps> = ({
     components,
     hoveredObject,
+    hoveredWireId,
     probeMode,
     probeStart,
     probeEnd
 }) => {
-    const { customDefinitions } = useCircuit();
+    const { customDefinitions, wires } = useCircuit();
     
     if (!probeMode) return null;
 
@@ -38,6 +40,18 @@ export const ProbeHighlightLayer: React.FC<ProbeHighlightLayerProps> = ({
 
     return (
         <g pointerEvents="none">
+            {hoveredWireId && probeMode === 'VOLTAGE' && (() => {
+                const wire = wires.find(item => item.id === hoveredWireId);
+                if (!wire) return null;
+                const source = components.find(component => component.id === wire.sourceComponentId);
+                const dest = components.find(component => component.id === wire.destComponentId);
+                if (!source || !dest) return null;
+                const start = getPortPos(source, wire.sourcePortId);
+                const end = getPortPos(dest, wire.destPortId);
+                if (!start || !end) return null;
+                const points = [start, ...(wire.points || []), end].map(point => `${point.x},${point.y}`).join(' ');
+                return <polyline points={points} fill="none" stroke="#2563eb" strokeWidth="8" strokeOpacity="0.3" strokeLinecap="round" strokeLinejoin="round" />;
+            })()}
             {/* Highlight Hovered Target */}
             {hoveredObject && (
                 <>
@@ -63,14 +77,14 @@ export const ProbeHighlightLayer: React.FC<ProbeHighlightLayerProps> = ({
                         <rect 
                             x={(() => {
                                 const c = components.find(cmp => cmp.id === hoveredObject.id);
-                                return (c?.x || 0) - 30;
+                                return (c?.x || 0) - 50;
                             })()}
                             y={(() => {
                                 const c = components.find(cmp => cmp.id === hoveredObject.id);
-                                return (c?.y || 0) - 30;
+                                return (c?.y || 0) - 50;
                             })()}
-                            width="60"
-                            height="60"
+                            width="100"
+                            height="100"
                             rx="4"
                             fill="rgba(245, 158, 11, 0.2)"
                             stroke="#f59e0b"

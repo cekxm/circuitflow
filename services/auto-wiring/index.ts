@@ -4,6 +4,7 @@ import { AVAILABLE_VERSIONS, ROUTING_STRATEGIES } from './registry';
 import { routeWireV1_4_3 } from './versions/v1.4.3';
 import { GRID_SIZE } from '../../constants';
 import { calculatePortPosition, getPortDirection } from '../circuitUtils';
+import { CircuitComponent, ComponentDefinition } from '../../types';
 
 // Re-export available versions for UI
 export { AVAILABLE_VERSIONS };
@@ -20,13 +21,15 @@ export const routeWire = (request: PathRequest, version: string = '1.6.1'): Poin
   return routeWireV1_4_3(request);
 };
 
-export const findAutoWirePath = (request: RouteRequest): Point[] => {
-    const gridSize = request.gridSize || GRID_SIZE;
-
+export const buildRoutingObstacles = (
+    components: CircuitComponent[],
+    definitions: ComponentDefinition[],
+    gridSize: number = GRID_SIZE
+): ComponentData[] => {
     const obstacles: ComponentData[] = [];
     
-    request.components.forEach(comp => {
-        const def = request.definitions.find(d => d.type === comp.definitionType);
+    components.forEach(comp => {
+        const def = definitions.find(d => d.type === comp.definitionType);
         if (!def) return;
 
         // Calculate Bounding Box from Ports
@@ -34,7 +37,7 @@ export const findAutoWirePath = (request: RouteRequest): Point[] => {
         let hasPorts = false;
 
         def.ports.forEach(port => {
-            const pos = calculatePortPosition(comp, port.id, request.definitions);
+            const pos = calculatePortPosition(comp, port.id, definitions);
             if (pos) {
                 hasPorts = true;
                 minX = Math.min(minX, pos.x);
@@ -55,7 +58,7 @@ export const findAutoWirePath = (request: RouteRequest): Point[] => {
              // The bounding box should be the component body, not the port.
              // We assume the body is "behind" the port.
              const portId = def.ports[0].id;
-             const portDir = getPortDirection(comp, portId, request.definitions);
+             const portDir = getPortDirection(comp, portId, definitions);
              
              // Shift center away from port direction by 2.5 grid units (50px)
              // This places the obstacle at Grid Y+2 relative to port (Grid Y).
@@ -159,6 +162,13 @@ export const findAutoWirePath = (request: RouteRequest): Point[] => {
             height
         });
     });
+
+    return obstacles;
+};
+
+export const findAutoWirePath = (request: RouteRequest): Point[] => {
+    const gridSize = request.gridSize || GRID_SIZE;
+    const obstacles = buildRoutingObstacles(request.components, request.definitions, gridSize);
 
     // --- Project Start/End Points to Padded Boundary ---
     // NOTE: The input request.start and request.end are ALREADY projected 

@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
 import { XY, Wire } from '../types';
+import { projectOrthogonalPoint } from '../services/wireRouting';
 
 interface WiringStart {
     compId: string;
@@ -16,13 +17,7 @@ export const useWiring = (
     const [wirePoints, setWirePoints] = useState<XY[]>([]);
 
     const getProjectedPoint = useCallback((from: XY, to: XY): XY => {
-        const dx = Math.abs(to.x - from.x);
-        const dy = Math.abs(to.y - from.y);
-        if (dx > dy) {
-            return { x: to.x, y: from.y }; // Horizontal
-        } else {
-            return { x: from.x, y: to.y }; // Vertical
-        }
+    return projectOrthogonalPoint(from, to);
     }, []);
 
     const startWiring = (compId: string, portId: string, pos: XY) => {

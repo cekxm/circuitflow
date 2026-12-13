@@ -127,6 +127,7 @@ export const useGraphSystem = (defaultLayout: GraphLayout, defaultPaneId: string
     graphLayout,
     graphPanes,
     activePaneId,
+    setActivePaneId,
     setGraphLayout,
     setGraphPanes,
     splitGraphPane,

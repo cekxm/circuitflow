@@ -17,6 +17,18 @@ export interface ComponentProbeTarget {
     y: number;
 }
 
+export type ProbePreview =
+  | {
+      kind: 'voltage';
+      variable: string;
+      nodes: string[];
+    }
+  | {
+      kind: 'current';
+      variable: string;
+      componentId: string;
+    };
+
 export enum ComponentCategory {
   PRIMARY = 'PRIMARY',
   REAL_WORLD = 'REAL_WORLD',
@@ -49,7 +61,7 @@ export interface ComponentDefinition {
   type: string;
   label: string;
   category: ComponentCategory;
-  symbol: 'resistor' | 'capacitor' | 'inductor' | 'source_dc' | 'source_current' | 'source_pulse' | 'diode' | 'gnd' | 'transistor_npn' | 'transistor_pnp' | 'transistor_nmos' | 'transistor_pmos' | 'generic';
+  symbol: 'resistor' | 'capacitor' | 'inductor' | 'source_dc' | 'source_current' | 'source_pulse' | 'source_sine' | 'source_cosine' | 'diode' | 'gnd' | 'power_port' | 'transistor_npn' | 'transistor_pnp' | 'transistor_nmos' | 'transistor_pmos' | 'transformer' | 'transformer_ct' | 'opamp' | 'generic';
   defaultProperties: Record<string, string | number>;
   ports: Port[];
   description?: string;
@@ -64,6 +76,10 @@ export interface CircuitComponent {
   y: number;
   rotation: number; // 0, 90, 180, 270
   properties: Record<string, string | number>;
+  displayOptions?: {
+    showParameters?: boolean;
+    showType?: boolean;
+  };
 }
 
 export interface Wire {
@@ -83,6 +99,7 @@ export interface CircuitState {
   name: string;
   lastModified: number;
   reports?: CircuitReport[]; // New: Persist reports
+  probeAliases?: Record<string, string>;
 }
 
 export interface ViewportTransform {
@@ -106,11 +123,19 @@ export interface SimulationData {
 }
 
 export interface SimulationConfig {
-  type: 'TRAN' | 'DC' | 'OP';
+  type: 'TRAN' | 'AC' | 'DC' | 'OP';
   transient: {
     stopTime: string;
     stepTime: string;
     startTime: string;
+    maxStep?: string;
+    uic?: boolean;
+  };
+  ac?: {
+    variation: 'DEC' | 'OCT' | 'LIN';
+    points: string;
+    start: string;
+    stop: string;
   };
   dc: {
     source: string;
@@ -118,6 +143,70 @@ export interface SimulationConfig {
     stop: string;
     increment: string;
   };
+}
+
+export interface ImportedSpiceSource {
+  fileName: string;
+  text: string;
+  importedAt: string;
+  warnings: string[];
+}
+
+export interface SavedSimulationResult {
+  savedAt: string;
+  fingerprint: string;
+  data: SimulationData;
+}
+
+export interface SaveProjectOptions {
+  includeResults?: boolean;
+}
+
+export interface SaveProjectResult {
+  includedResults: boolean;
+  warning?: string;
+  cancelled?: boolean;
+  usedFallback?: boolean;
+}
+
+export interface ProjectOpenResult {
+  name: string;
+  warnings: string[];
+  restoredResults: boolean;
+  legacy: boolean;
+}
+
+export interface CircuitFlowProjectV1 {
+  format: 'circuitflow-project';
+  schemaVersion: 1;
+  appVersion?: string;
+  meta: {
+    name: string;
+    description?: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+  schematic: {
+    components: CircuitComponent[];
+    wires: Wire[];
+    grids: VirtualGrid[];
+    viewport: ViewportTransform;
+    customDefinitions: ComponentDefinition[];
+    reports: CircuitReport[];
+    probeAliases?: Record<string, string>;
+  };
+  simulation: {
+    engine: 'ngspice';
+    config: SimulationConfig;
+  };
+  spice: {
+    source: 'generated' | 'imported';
+    sourceFileName?: string;
+    text: string;
+    netlist: string;
+    fingerprint: string;
+  };
+  results?: SavedSimulationResult;
 }
 
 export interface NetlistResult {

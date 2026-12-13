@@ -14,9 +14,15 @@ import {
   ComponentDefinition,
   VirtualGrid,
   ComponentProbeTarget,
-  CircuitReport
+  ProbePreview,
+  CircuitReport,
+  ImportedSpiceSource,
+  SaveProjectOptions,
+  SaveProjectResult,
+  ProjectOpenResult
 } from '../../types';
 import { DesignIssue } from '../../services/auto-checker/types';
+import type { SpiceImportSummary } from '../../services/spiceImport';
 
 export interface CircuitContextType {
   // State
@@ -24,6 +30,10 @@ export interface CircuitContextType {
   wires: Wire[];
   grids: VirtualGrid[];
   reports: CircuitReport[]; 
+  importedSpice: ImportedSpiceSource | null;
+  setImportedSpice: React.Dispatch<React.SetStateAction<ImportedSpiceSource | null>>;
+  probeAliases: Record<string, string>;
+  setProbeAliases: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   selectedComponentIds: string[];
   selectedWireId: string | null;
   activeTool: ToolType;
@@ -35,6 +45,7 @@ export interface CircuitContextType {
   canRedo: boolean;
   simulationConfig: SimulationConfig | null;
   simulationResults: SimulationData | null;
+  simulationResultsFingerprint: string | null;
   lastNetlistResult: NetlistResult | null;
   
   // UI State
@@ -56,9 +67,13 @@ export interface CircuitContextType {
   isSimOverlayOpen: boolean;
   graphLayout: GraphLayout;
   graphPanes: Record<string, GraphPane>;
+  activePaneId: string;
+  setActivePaneId: React.Dispatch<React.SetStateAction<string>>;
   probingPaneId: string | null;
   probeMode: ProbeMode;
   detailedProbeTarget: ComponentProbeTarget | null;
+  probePreview: ProbePreview | null;
+  setProbePreview: React.Dispatch<React.SetStateAction<ProbePreview | null>>;
   
   // Auto Check State
   isAutoCheckEnabled: boolean;
@@ -81,6 +96,7 @@ export interface CircuitContextType {
   registerComponent: (def: ComponentDefinition) => void; 
   updateComponent: (id: string, updates: Partial<CircuitComponent>) => void;
   updateComponents: (updates: { id: string, updates: Partial<CircuitComponent> }[]) => void;
+  moveComponents: (updates: { id: string, updates: Partial<CircuitComponent> }[]) => void;
   deleteComponent: (id: string) => void;
   deleteWire: (id: string) => void;
   removeSelection: () => void;
@@ -92,8 +108,9 @@ export interface CircuitContextType {
   redesignCircuit: () => void;
   saveCircuit: (name: string) => Promise<void>;
   loadCircuit: (name: string) => Promise<void>;
-  downloadCircuit: (name?: string) => void;
-  uploadCircuit: (file: File) => Promise<void>;
+  downloadCircuit: (name?: string, options?: SaveProjectOptions) => Promise<SaveProjectResult>;
+  uploadCircuit: (file: File) => Promise<ProjectOpenResult>;
+  importSpiceFile: (file: File) => Promise<SpiceImportSummary>;
   setIsDragging: (v: boolean) => void;
   zoomIn: () => void;
   zoomOut: () => void;
@@ -103,7 +120,7 @@ export interface CircuitContextType {
   redo: () => void;
   saveSnapshot: () => void;
   updateSimulationConfig: (config: SimulationConfig) => void;
-  setSimulationResults: (data: SimulationData | null, netlistRes?: NetlistResult) => void;
+  setSimulationResults: (data: SimulationData | null, netlistRes?: NetlistResult, fingerprint?: string) => void;
   setIsSimOverlayOpen: (open: boolean) => void;
   
   // Graph Actions

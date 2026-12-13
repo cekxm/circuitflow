@@ -1,6 +1,6 @@
 
 import { useState, useEffect, useCallback } from 'react';
-import { CircuitComponent, Wire, ViewportTransform, ToolType, ComponentDefinition, VirtualGrid, CircuitReport } from '../../../types';
+import { CircuitComponent, Wire, ViewportTransform, ToolType, ComponentDefinition, VirtualGrid, CircuitReport, ImportedSpiceSource, ProbePreview } from '../../../types';
 import { COMPONENT_LIBRARY, ZOOM_MIN, ZOOM_MAX } from '../../../constants';
 import { supabaseService } from '../../../services/supabaseService';
 import { useHistory } from '../../../hooks/useHistory';
@@ -10,6 +10,8 @@ export const useCircuitState = () => {
   const [wires, setWires] = useState<Wire[]>([]);
   const [grids, setGrids] = useState<VirtualGrid[]>([]);
   const [reports, setReports] = useState<CircuitReport[]>([]); // New
+  const [importedSpice, setImportedSpice] = useState<ImportedSpiceSource | null>(null);
+  const [probeAliases, setProbeAliases] = useState<Record<string, string>>({});
   const [selectedComponentIds, setSelectedComponentIds] = useState<string[]>([]);
   const [selectedWireId, setSelectedWireId] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolType>(ToolType.MOVE);
@@ -19,6 +21,7 @@ export const useCircuitState = () => {
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [isLabOpen, setIsLabOpen] = useState(false); 
   const [showBoundingBoxes, setShowBoundingBoxes] = useState(false);
+  const [probePreview, setProbePreview] = useState<ProbePreview | null>(null);
   
   // Ghost Mode
   const [pendingComponent, setPendingComponent] = useState<{ type: string } | null>(null);
@@ -77,6 +80,8 @@ export const useCircuitState = () => {
     wires, setWires,
     grids, setGrids,
     reports, setReports,
+    importedSpice, setImportedSpice,
+    probeAliases, setProbeAliases,
     selectedComponentIds, setSelectedComponentIds,
     selectedWireId, setSelectedWireId,
     activeTool, setActiveTool,
@@ -86,6 +91,7 @@ export const useCircuitState = () => {
     isQuickAddOpen, setIsQuickAddOpen,
     isLabOpen, setIsLabOpen,
     showBoundingBoxes, setShowBoundingBoxes,
+    probePreview, setProbePreview,
     isDarkMode, toggleTheme,
     pendingComponent, setPendingComponent,
     customDefinitions, setCustomDefinitions,

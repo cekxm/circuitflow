@@ -4,6 +4,7 @@ import { SimulationConfig, SimulationData, NetlistResult, GraphLayout, GraphPane
 import { useGraphSystem } from '../../useGraphSystem';
 import { ensureVariable } from '../../../services/VariableManager';
 import { normalizeVar } from '../../../services/VariableManager/Normalizers';
+import { normalizeSimulationConfig } from '../../../simulation/defaults';
 
 const DEFAULT_PANE_ID = 'main-pane';
 const DEFAULT_LAYOUT: GraphLayout = {
@@ -15,6 +16,7 @@ const DEFAULT_LAYOUT: GraphLayout = {
 export const useCircuitSimulation = () => {
   const [simulationConfig, setSimulationConfig] = useState<SimulationConfig | null>(null);
   const [simulationResults, setSimulationResultsState] = useState<SimulationData | null>(null);
+  const [simulationResultsFingerprint, setSimulationResultsFingerprint] = useState<string | null>(null);
   const [lastNetlistResult, setLastNetlistResult] = useState<NetlistResult | null>(null);
   const [isSimOverlayOpen, setIsSimOverlayOpen] = useState(false);
   const [probingPaneId, setProbingPaneId] = useState<string | null>(null);
@@ -26,14 +28,14 @@ export const useCircuitSimulation = () => {
     const savedConfig = localStorage.getItem('circuitflow_sim_config');
     if (savedConfig) {
         try {
-            setSimulationConfig(JSON.parse(savedConfig));
+            setSimulationConfig(normalizeSimulationConfig(JSON.parse(savedConfig)));
         } catch (e) { console.error(e); }
     }
   }, []);
 
   // Graph System
   const graphSystem = useGraphSystem(DEFAULT_LAYOUT, DEFAULT_PANE_ID);
-  const { setGraphPanes, addVariableToActivePane: addToGraphSystem, graphPanes } = graphSystem;
+  const { setGraphPanes, setActivePaneId, addVariableToActivePane: addToGraphSystem, graphPanes } = graphSystem;
 
   // Sync graphPanes to a ref to avoid stale closures in async callbacks
   const graphPanesRef = useRef(graphPanes);
@@ -42,11 +44,12 @@ export const useCircuitSimulation = () => {
   }, [graphPanes]);
 
   const updateSimulationConfig = useCallback((config: SimulationConfig) => {
-      setSimulationConfig(config);
-      localStorage.setItem('circuitflow_sim_config', JSON.stringify(config));
+      const normalized = normalizeSimulationConfig(config);
+      setSimulationConfig(normalized);
+      localStorage.setItem('circuitflow_sim_config', JSON.stringify(normalized));
   }, []);
 
-  const setSimulationResults = useCallback((data: SimulationData | null, netlistRes?: NetlistResult) => {
+  const setSimulationResults = useCallback((data: SimulationData | null, netlistRes?: NetlistResult, fingerprint?: string) => {
       const currentPanes = graphPanesRef.current;
       
       let enhancedData = data;
@@ -99,27 +102,20 @@ export const useCircuitSimulation = () => {
       setSimulationResultsState(enhancedData);
       
       if (netlistRes) setLastNetlistResult(netlistRes);
-      
-      // Auto-populate default pane if empty
-      if (enhancedData && enhancedData.variables.length > 0) {
-          setGraphPanes((prev: any) => {
-              const main = prev[DEFAULT_PANE_ID];
-              if (main && main.variables.length === 0) {
-                  return {
-                      ...prev,
-                      [DEFAULT_PANE_ID]: { ...main, variables: enhancedData!.variables }
-                  };
-              }
-              return prev;
-          });
+      if (!data) {
+          setLastNetlistResult(null);
+          setSimulationResultsFingerprint(null);
+      } else if (fingerprint) {
+          setSimulationResultsFingerprint(fingerprint);
       }
-  }, [setGraphPanes]); 
+  }, [setGraphPanes]);
 
   const startProbing = useCallback((paneId: string, mode: ProbeMode) => {
+      setActivePaneId(paneId);
       setProbingPaneId(paneId);
       setProbeMode(mode);
       setIsSimOverlayOpen(false); // Hide overlay to allow probing
-  }, []);
+  }, [setActivePaneId]);
 
   const stopProbing = useCallback(() => {
       setProbingPaneId(prev => {
@@ -155,7 +151,7 @@ export const useCircuitSimulation = () => {
 
   return {
       simulationConfig, updateSimulationConfig,
-      simulationResults, setSimulationResults,
+      simulationResults, simulationResultsFingerprint, setSimulationResults,
       lastNetlistResult,
       isSimOverlayOpen, setIsSimOverlayOpen,
       probingPaneId, probeMode,

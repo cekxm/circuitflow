@@ -7,7 +7,7 @@ import { usePan } from '../../../../hooks/usePan';
 import { useWireDrag } from '../../../../hooks/useWireDrag';
 import { useCircuit } from '../../../../context/CircuitContext';
 import { GRID_SIZE, COMPONENT_LIBRARY } from '../../../../constants';
-import { findAutoWirePath } from '../../../../services/auto-wiring';
+import { createSchematicRouteRequest, schematicRouter } from '../../../../services/routing';
 
 interface UseMouseInteractionProps {
     svgRef: React.RefObject<SVGSVGElement>;
@@ -28,23 +28,24 @@ export const useMouseInteraction = ({
 }: UseMouseInteractionProps) => {
     const { 
         activeTool, components, wires, viewport, setViewport, selectedComponentIds, selectComponent, 
-        setSelection, updateComponents, addWire, updateWire, saveSnapshot, probingPaneId, probeMode,
+        setSelection, moveComponents, addWire, updateWire, saveSnapshot, probingPaneId, probeMode,
         addVariableToActivePane, stopProbing, pendingComponent, addComponent,
-        setDetailedProbeTarget, selectWire, customDefinitions
+        setDetailedProbeTarget, selectWire, customDefinitions, setActiveTool
     } = useCircuit();
 
     const [mouseWorldPos, setMouseWorldPos] = useState<XY>({ x: 0, y: 0 });
     const [isSelecting, setIsSelecting] = useState(false);
     const [selectionStart, setSelectionStart] = useState<XY | null>(null);
     const [selectionEnd, setSelectionEnd] = useState<XY | null>(null);
-    const [probeStartNode, setProbeStartNode] = useState<{ id: string, subId: string, x: number, y: number } | null>(null);
+    const [probeStartNode, setProbeStartNode] = useState<{ id: string, subId?: string, nodeName: string, x: number, y: number } | null>(null);
     const [probeCurrentPos, setProbeCurrentPos] = useState<{ x: number, y: number } | null>(null);
     const [hoveredObject, setHoveredObject] = useState<{ type: 'component' | 'node', id: string, subId?: string } | null>(null);
+    const [hoveredProbeWireId, setHoveredProbeWireId] = useState<string | null>(null);
     const [autoWireStart, setAutoWireStart] = useState<{ componentId: string, portId: string } | null>(null);
 
     // Sub-hooks
     const { wiringStart, wirePoints, startWiring, addSegment, completeWiring, cancelWiring, getProjectedPoint } = useWiring(addWire, getPortPosition);
-    const { startMove, updateMove, endMove, isMoving } = useMove(activeTool, components, selectedComponentIds, selectComponent, updateComponents, GRID_SIZE, saveSnapshot);
+    const { startMove, updateMove, endMove, isMoving } = useMove(activeTool, components, selectedComponentIds, selectComponent, moveComponents, GRID_SIZE, saveSnapshot);
     const { isPanning, startPan, updatePan, endPan } = usePan(viewport, setViewport);
     
     // Wire Dragging Hook - Now passing getPortPosition
@@ -66,6 +67,7 @@ export const useMouseInteraction = ({
             setProbeStartNode(null); 
             setProbeCurrentPos(null); 
             setHoveredObject(null);
+            setHoveredProbeWireId(null);
         }
         if (activeTool !== ToolType.AUTO_WIRE) setAutoWireStart(null);
     }, [activeTool, cancelWiring, endMove, endWireDrag]);
@@ -115,21 +117,23 @@ export const useMouseInteraction = ({
                     const endPos = getPortPosition(hit.id, hit.subId);
 
                     if (startPos && endPos) {
-                        const path = findAutoWirePath({
-                            start: startPos,
-                            end: endPos,
+                        const result = schematicRouter.route(createSchematicRouteRequest({
                             components,
                             definitions: [...COMPONENT_LIBRARY, ...customDefinitions],
-                            existingWires: wires
-                        });
+                            startComponentId: autoWireStart.componentId,
+                            startPortId: autoWireStart.portId,
+                            destComponentId: hit.id,
+                            destPortId: hit.subId,
+                            existingWires: []
+                        }));
 
-                        if (path && path.length > 0) {
+                        if (result.status === 'routed' && result.path.length > 0) {
                             addWire({
                                 sourceComponentId: autoWireStart.componentId,
                                 sourcePortId: autoWireStart.portId,
                                 destComponentId: hit.id,
                                 destPortId: hit.subId,
-                                points: path
+                                points: result.path
                             });
                         }
                     }
@@ -146,8 +150,21 @@ export const useMouseInteraction = ({
             if (probingPaneId && probeMode) {
                 if (probeMode === 'VOLTAGE') {
                     if (hit?.type === 'node' && hit.subId) {
-                        setProbeStartNode({ id: hit.id, subId: hit.subId, x: worldPos.x, y: worldPos.y });
-                        setProbeCurrentPos({ x: worldPos.x, y: worldPos.y });
+                        const nodeName = getSpiceNodeName(hit.id, hit.subId);
+                        if (nodeName) {
+                            setProbeStartNode({ id: hit.id, subId: hit.subId, nodeName, x: worldPos.x, y: worldPos.y });
+                            setProbeCurrentPos({ x: worldPos.x, y: worldPos.y });
+                        }
+                    } else {
+                        const wireHit = checkWireHit(worldPos.x, worldPos.y);
+                        const wire = wireHit ? wires.find(item => item.id === wireHit.wireId) : null;
+                        const nodeName = wire
+                            ? getSpiceNodeName(wire.sourceComponentId, wire.sourcePortId) || getSpiceNodeName(wire.destComponentId, wire.destPortId)
+                            : null;
+                        if (nodeName) {
+                            setProbeStartNode({ id: wireHit!.wireId, nodeName, x: worldPos.x, y: worldPos.y });
+                            setProbeCurrentPos({ x: worldPos.x, y: worldPos.y });
+                        }
                     }
                 } else if (probeMode === 'CURRENT') {
                     if (hit?.type === 'component') {
@@ -156,6 +173,7 @@ export const useMouseInteraction = ({
                             const isVoltageSource = compName.startsWith('V');
                             addVariableToActivePane(isVoltageSource ? `i(${compName})` : `@${compName}[i]`);
                             stopProbing();
+                            setActiveTool(ToolType.MOVE);
                         }
                     }
                 } else if (probeMode === 'COMPONENT_DETAILS') {
@@ -188,8 +206,8 @@ export const useMouseInteraction = ({
     }, [
         activeTool, pendingComponent, wiringStart, probingPaneId, probeMode, selectedComponentIds, 
         svgRef, screenToWorld, addComponent, startPan, selectComponent, addSegment, findHitObject, 
-        getSpiceComponentName, addVariableToActivePane, stopProbing, setDetailedProbeTarget,
-        startWireDrag, selectWire
+        getSpiceComponentName, addVariableToActivePane, stopProbing, setActiveTool, setDetailedProbeTarget,
+        startWireDrag, selectWire, checkWireHit, wires, getSpiceNodeName
     ]);
 
     const handleMouseMove = useCallback((e: React.MouseEvent) => {
@@ -201,7 +219,13 @@ export const useMouseInteraction = ({
         setMouseWorldPos({ x: worldPos.x, y: worldPos.y });
 
         if (activeTool === ToolType.PROBE) {
-            setHoveredObject(findHitObject(worldPos.x, worldPos.y));
+            const hit = findHitObject(worldPos.x, worldPos.y);
+            setHoveredObject(hit);
+            if (probeMode === 'VOLTAGE' && !hit) {
+                setHoveredProbeWireId(checkWireHit(worldPos.x, worldPos.y)?.wireId || null);
+            } else {
+                setHoveredProbeWireId(null);
+            }
             if (probeStartNode) setProbeCurrentPos(worldPos);
         }
 
@@ -214,7 +238,7 @@ export const useMouseInteraction = ({
         if (isDraggingWire && e.buttons === 1) updateWireDrag(screenX, screenY);
         if (isSelecting) setSelectionEnd(worldPos);
     }, [
-        activeTool, svgRef, screenToWorld, findHitObject, probeStartNode, isPanning, 
+        activeTool, svgRef, screenToWorld, findHitObject, probeMode, checkWireHit, probeStartNode, isPanning,
         updatePan, isMoving, updateMove, isSelecting, isDraggingWire, updateWireDrag, updateHover
     ]);
 
@@ -226,17 +250,22 @@ export const useMouseInteraction = ({
         if (activeTool === ToolType.PROBE && probingPaneId && probeMode === 'VOLTAGE' && probeStartNode) {
             const worldPos = screenToWorld(e.clientX - svgRef.current!.getBoundingClientRect().left, e.clientY - svgRef.current!.getBoundingClientRect().top);
             const hit = findHitObject(worldPos.x, worldPos.y);
-            const node1 = getSpiceNodeName(probeStartNode.id, probeStartNode.subId);
+            const wireHit = hit ? null : checkWireHit(worldPos.x, worldPos.y);
+            const wire = wireHit ? wires.find(item => item.id === wireHit.wireId) : null;
+            const node1 = probeStartNode.nodeName;
+            const node2 = hit?.type === 'node' && hit.subId
+                ? getSpiceNodeName(hit.id, hit.subId)
+                : wire
+                    ? getSpiceNodeName(wire.sourceComponentId, wire.sourcePortId) || getSpiceNodeName(wire.destComponentId, wire.destPortId)
+                    : null;
 
-            if (hit?.type === 'node' && hit.subId && (hit.id !== probeStartNode.id || hit.subId !== probeStartNode.subId)) {
-                const node2 = getSpiceNodeName(hit.id, hit.subId);
-                if (node1 && node2) addVariableToActivePane(`v(${node1},${node2})`);
-            } else {
-                if (node1) addVariableToActivePane(`v(${node1})`);
-            }
+            if (node2 && node2 !== node1) addVariableToActivePane(`v(${node1},${node2})`);
+            else if (node1) addVariableToActivePane(`v(${node1})`);
             setProbeStartNode(null);
             setProbeCurrentPos(null);
+            setHoveredProbeWireId(null);
             stopProbing();
+            setActiveTool(ToolType.MOVE);
         }
 
         if (isSelecting && selectionStart && selectionEnd) {
@@ -268,7 +297,7 @@ export const useMouseInteraction = ({
     }, [
         activeTool, probingPaneId, probeMode, probeStartNode, isSelecting, selectionStart, selectionEnd,
         endPan, endMove, endWireDrag, svgRef, screenToWorld, findHitObject, getSpiceNodeName, addVariableToActivePane, 
-        stopProbing, components, selectedComponentIds, setSelection
+        stopProbing, setActiveTool, components, selectedComponentIds, setSelection, checkWireHit, wires
     ]);
 
     return {
@@ -290,6 +319,7 @@ export const useMouseInteraction = ({
         isMoving,
         isDraggingWire,
         hoveredObject,
+        hoveredProbeWireId,
         hoveredWireSegment,
         autoWireStart
     };

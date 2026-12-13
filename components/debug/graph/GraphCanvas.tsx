@@ -1,6 +1,7 @@
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import * as d3 from 'd3';
+import { Hand, RotateCcw, ScanLine, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { ProcessedGraphData } from '../../../hooks/useGraphData';
 import { TooltipData } from './GraphTooltip';
 import { useGraphRender } from './hooks/useGraphRender';
@@ -17,6 +18,7 @@ interface GraphCanvasProps {
 export const GraphCanvas: React.FC<GraphCanvasProps> = React.memo(({ dimensions, data, isDarkMode, onHover, showCursors }) => {
     const svgRef = useRef<SVGSVGElement>(null);
     const gRef = useRef<SVGGElement>(null);
+    const [interactionMode, setInteractionMode] = useState<'zoom' | 'pan'>('zoom');
     
     // Zoom State Refs
     const zoomHistory = useRef<[[number, number], [number, number]][]>([]);
@@ -81,10 +83,17 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = React.memo(({ dimensions,
         svgRef, gRef, dimensions, data, isDarkMode, currentDomains
     });
 
+    const dataSignature = `${data.xLabel}:${data.xValues.length}:${data.xValues[0] ?? ''}:${data.xValues[data.xValues.length - 1] ?? ''}`;
+    useEffect(() => {
+        currentDomains.current = null;
+        zoomHistory.current = [];
+        updateChart();
+    }, [dataSignature]);
+
     // 3. Interaction Hook (Handles Zoom, Pan, Hover, and creates Overlay/SelectionBox)
-    useGraphInteraction({
+    const graphControls = useGraphInteraction({
         svgRef, gRef, dimensions, data, 
-        onHover, updateChart, currentDomains, zoomHistory, showCursors
+        onHover, updateChart, currentDomains, zoomHistory, showCursors, interactionMode
     });
 
     // Update clipping path when dimensions change
@@ -104,13 +113,48 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = React.memo(({ dimensions,
     }, [dimensions.width, dimensions.height]);
 
     return (
-        <svg 
-            ref={svgRef}
-            width={dimensions.width} 
-            height={dimensions.height}
-            className="cursor-crosshair block select-none"
-        >
-            <g ref={gRef} />
-        </svg>
+        <div className="relative w-full h-full">
+            <svg
+                ref={svgRef}
+                width={dimensions.width}
+                height={dimensions.height}
+                className="block select-none"
+            >
+                <g ref={gRef} />
+            </svg>
+            <div className="absolute top-2 right-2 z-20 flex items-center gap-0.5 rounded-md border border-gray-200 dark:border-gray-700 bg-white/95 dark:bg-gray-800/95 p-1 shadow-sm backdrop-blur-sm">
+                <button
+                    type="button"
+                    onClick={() => setInteractionMode('zoom')}
+                    className={`p-1.5 rounded transition-colors ${interactionMode === 'zoom' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300' : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'}`}
+                    title="Box Zoom"
+                    aria-pressed={interactionMode === 'zoom'}
+                >
+                    <ScanLine className="w-4 h-4" />
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setInteractionMode('pan')}
+                    className={`p-1.5 rounded transition-colors ${interactionMode === 'pan' ? 'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-300' : 'text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700'}`}
+                    title="Pan"
+                    aria-pressed={interactionMode === 'pan'}
+                >
+                    <Hand className="w-4 h-4" />
+                </button>
+                <div className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-0.5" />
+                <button type="button" onClick={graphControls.zoomIn} className="p-1.5 rounded text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="Zoom In">
+                    <ZoomIn className="w-4 h-4" />
+                </button>
+                <button type="button" onClick={graphControls.zoomOut} className="p-1.5 rounded text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="Zoom Out">
+                    <ZoomOut className="w-4 h-4" />
+                </button>
+                <button type="button" onClick={graphControls.undoZoom} className="p-1.5 rounded text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="Back to Previous View">
+                    <Undo2 className="w-4 h-4" />
+                </button>
+                <button type="button" onClick={graphControls.resetZoom} className="p-1.5 rounded text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="Reset to Full View">
+                    <RotateCcw className="w-4 h-4" />
+                </button>
+            </div>
+        </div>
     );
 });

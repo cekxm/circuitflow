@@ -18,6 +18,7 @@ import { OpAmpSymbol } from './symbols/OpAmpSymbol';
 import { TransformerSymbol } from './symbols/TransformerSymbol';
 import { TransformerCTSymbol } from './symbols/TransformerCTSymbol';
 import { GenericSymbol } from './symbols/GenericSymbol';
+import { PowerPortSymbol } from './symbols/PowerPortSymbol';
 
 interface SymbolShapeProps {
   symbol: string;
@@ -46,6 +47,8 @@ export const SymbolShape: React.FC<SymbolShapeProps> = ({ symbol, className = ""
       return <SourceCurrentSymbol className={className} />;
     case 'gnd':
       return <GroundSymbol className={className} />;
+    case 'power_port':
+      return <PowerPortSymbol className={className} />;
     case 'transistor_npn':
       return <TransistorNPNSymbol className={className} />;
     case 'transistor_pnp':

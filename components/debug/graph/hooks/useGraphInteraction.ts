@@ -1,5 +1,5 @@
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useCallback } from 'react';
 import * as d3 from 'd3';
 import { ProcessedGraphData } from '../../../../hooks/useGraphData';
 import { TooltipData } from '../GraphTooltip';
@@ -14,7 +14,10 @@ interface UseGraphInteractionProps {
     currentDomains: React.MutableRefObject<{ x: [number, number], y: [number, number] } | null>;
     zoomHistory: React.MutableRefObject<[[number, number], [number, number]][]>;
     showCursors?: boolean;
+    interactionMode?: 'zoom' | 'pan';
 }
+
+type GraphDomains = { x: [number, number], y: [number, number] };
 
 export const useGraphInteraction = ({
     svgRef,
@@ -25,15 +28,66 @@ export const useGraphInteraction = ({
     updateChart,
     currentDomains,
     zoomHistory,
-    showCursors = false
+    showCursors = false,
+    interactionMode = 'zoom'
 }: UseGraphInteractionProps) => {
     const { width, height } = dimensions;
     const dragStartCoords = useRef<[number, number] | null>(null);
+    const panStartDomains = useRef<GraphDomains | null>(null);
+    const panFrame = useRef<number | null>(null);
     const onHoverRef = useRef(onHover);
     
     // Cursor State (Store X-Domain Values)
     const cursor1Val = useRef<number | null>(null);
     const cursor2Val = useRef<number | null>(null);
+
+    const getDefaultDomains = useCallback((): GraphDomains => {
+        const xExtent = d3.extent(data.xValues) as [number, number];
+        let yPadding = (data.yMax - data.yMin) * 0.1;
+        if (yPadding === 0) yPadding = Math.abs(data.yMax) * 0.1 || 1;
+        return {
+            x: xExtent,
+            y: [data.yMin - yPadding, data.yMax + yPadding]
+        };
+    }, [data]);
+
+    const scheduleCursorUpdate = useCallback(() => {
+        requestAnimationFrame(() => {
+            const update = (svgRef.current as any)?.__updateCursors;
+            if (typeof update === 'function') update();
+        });
+    }, [svgRef]);
+
+    const applyZoom = useCallback((factor: number, anchorX = 0.5, anchorY = 0.5) => {
+        const previous = currentDomains.current || getDefaultDomains();
+        const [x0, x1] = previous.x;
+        const [y0, y1] = previous.y;
+        const cx = x0 + (x1 - x0) * anchorX;
+        const cy = y0 + (y1 - y0) * anchorY;
+
+        zoomHistory.current.push([previous.x, previous.y]);
+        if (zoomHistory.current.length > 30) zoomHistory.current.shift();
+        currentDomains.current = {
+            x: [cx + (x0 - cx) * factor, cx + (x1 - cx) * factor],
+            y: [cy + (y0 - cy) * factor, cy + (y1 - cy) * factor]
+        };
+        updateChart();
+        scheduleCursorUpdate();
+    }, [currentDomains, getDefaultDomains, scheduleCursorUpdate, updateChart, zoomHistory]);
+
+    const resetZoom = useCallback(() => {
+        zoomHistory.current = [];
+        currentDomains.current = null;
+        updateChart();
+        scheduleCursorUpdate();
+    }, [currentDomains, scheduleCursorUpdate, updateChart, zoomHistory]);
+
+    const undoZoom = useCallback(() => {
+        const previous = zoomHistory.current.pop();
+        currentDomains.current = previous ? { x: previous[0], y: previous[1] } : null;
+        updateChart();
+        scheduleCursorUpdate();
+    }, [currentDomains, scheduleCursorUpdate, updateChart, zoomHistory]);
 
     // Keep hover callback fresh
     useEffect(() => { onHoverRef.current = onHover; }, [onHover]);
@@ -104,8 +158,9 @@ export const useGraphInteraction = ({
             overlay = interactionG.append("rect")
                 .attr("class", "overlay-rect")
                 .style("fill", "transparent")
-                .style("cursor", "crosshair");
+                .style("cursor", interactionMode === 'pan' ? 'grab' : 'crosshair');
         }
+        overlay.style("cursor", interactionMode === 'pan' ? 'grab' : 'crosshair');
         overlay.attr("width", Math.max(0, innerWidth)).attr("height", Math.max(0, innerHeight));
 
         // --- Cursors Setup ---
@@ -192,6 +247,8 @@ export const useGraphInteraction = ({
             infoBox.attr("transform", `translate(${innerWidth - bbox.width - 10}, 15)`);
         };
 
+        (svg.node() as any).__updateCursors = updateCursors;
+
         // Hook into the render cycle to update cursors when chart updates (zoom/pan)
         // We can't easily hook into `updateChart` directly from here without passing a callback ref or similar.
         // Instead, we can use a MutationObserver or just rely on the fact that this effect runs when `data` changes.
@@ -222,14 +279,22 @@ export const useGraphInteraction = ({
             if (d3.select(event.target.parentNode).classed("cursor-1") || d3.select(event.target.parentNode).classed("cursor-2")) return;
 
             dragStartCoords.current = d3.pointer(event, g.node());
-            
-            // Initialize visual box
-            selectionBox
-                .attr("x", dragStartCoords.current[0])
-                .attr("y", dragStartCoords.current[1])
-                .attr("width", 0)
-                .attr("height", 0)
-                .style("opacity", 1);
+
+            if (interactionMode === 'pan') {
+                panStartDomains.current = currentDomains.current
+                    ? { x: [...currentDomains.current.x], y: [...currentDomains.current.y] }
+                    : getDefaultDomains();
+                overlay.style("cursor", "grabbing");
+                selectionBox.style("opacity", 0);
+            } else {
+                panStartDomains.current = null;
+                selectionBox
+                    .attr("x", dragStartCoords.current[0])
+                    .attr("y", dragStartCoords.current[1])
+                    .attr("width", 0)
+                    .attr("height", 0)
+                    .style("opacity", 1);
+            }
             
             event.preventDefault();
         };
@@ -276,6 +341,26 @@ export const useGraphInteraction = ({
                 const curX = Math.max(0, Math.min(innerWidth, mx));
                 const curY = Math.max(0, Math.min(innerHeight, my));
 
+                if (interactionMode === 'pan' && panStartDomains.current) {
+                    const dx = curX - start[0];
+                    const dy = curY - start[1];
+                    const base = panStartDomains.current;
+                    const xSpan = base.x[1] - base.x[0];
+                    const ySpan = base.y[1] - base.y[0];
+                    currentDomains.current = {
+                        x: [base.x[0] - dx * xSpan / innerWidth, base.x[1] - dx * xSpan / innerWidth],
+                        y: [base.y[0] + dy * ySpan / innerHeight, base.y[1] + dy * ySpan / innerHeight]
+                    };
+                    if (panFrame.current === null) {
+                        panFrame.current = requestAnimationFrame(() => {
+                            panFrame.current = null;
+                            updateChart();
+                            updateCursors();
+                        });
+                    }
+                    return;
+                }
+
                 const x = Math.min(start[0], curX);
                 const y = Math.min(start[1], curY);
                 const w = Math.abs(curX - start[0]);
@@ -307,6 +392,21 @@ export const useGraphInteraction = ({
             // Reset Box
             selectionBox.style("opacity", 0).attr("width", 0).attr("height", 0);
             dragStartCoords.current = null;
+
+            if (interactionMode === 'pan') {
+                if (panFrame.current !== null) {
+                    cancelAnimationFrame(panFrame.current);
+                    panFrame.current = null;
+                }
+                if (panStartDomains.current && (dx > 1 || dy > 1)) {
+                    zoomHistory.current.push([panStartDomains.current.x, panStartDomains.current.y]);
+                }
+                panStartDomains.current = null;
+                overlay.style("cursor", "grab");
+                updateChart();
+                updateCursors();
+                return;
+            }
 
             // Trigger Zoom if drag was significant (>5px)
             if (dx > 5 && dy > 5 && scales) {
@@ -342,7 +442,20 @@ export const useGraphInteraction = ({
                 // Cancel drag if leaving area
                 selectionBox.style("opacity", 0);
                 dragStartCoords.current = null;
+                panStartDomains.current = null;
+                overlay.style("cursor", interactionMode === 'pan' ? 'grab' : 'crosshair');
             }
+        };
+
+        const handleWheel = (event: WheelEvent) => {
+            const [mx, my] = d3.pointer(event, g.node());
+            if (mx < 0 || mx > innerWidth || my < 0 || my > innerHeight) return;
+            event.preventDefault();
+            applyZoom(
+                event.deltaY < 0 ? 0.82 : 1.22,
+                Math.max(0, Math.min(1, mx / innerWidth)),
+                Math.max(0, Math.min(1, my / innerHeight))
+            );
         };
 
         // Bind events
@@ -350,15 +463,22 @@ export const useGraphInteraction = ({
         overlay.on("mousemove", handleMouseMove);
         overlay.on("mouseup", handleMouseUp);
         overlay.on("mouseleave", handleMouseLeave);
+        overlay.on("wheel", handleWheel);
 
         return () => {
             overlay.on("mousedown", null);
             overlay.on("mousemove", null);
             overlay.on("mouseup", null);
             overlay.on("mouseleave", null);
+            overlay.on("wheel", null);
+            if (panFrame.current !== null) {
+                cancelAnimationFrame(panFrame.current);
+                panFrame.current = null;
+            }
+            if (svgRef.current) delete (svgRef.current as any).__updateCursors;
         };
 
-    }, [width, height, data, showCursors]); // Re-bind if dimensions/data/cursors change
+    }, [width, height, data, showCursors, interactionMode, applyZoom]); // Re-bind if dimensions/data/cursors change
 
     // Keyboard Shortcuts
     useEffect(() => {
@@ -390,4 +510,11 @@ export const useGraphInteraction = ({
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [updateChart]);
+
+    return {
+        zoomIn: () => applyZoom(0.8),
+        zoomOut: () => applyZoom(1.25),
+        resetZoom,
+        undoZoom
+    };
 };

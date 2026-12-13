@@ -1,20 +1,22 @@
 
 import React from 'react';
-import { Wire as WireType, CircuitComponent, ToolType } from '../../types';
+import { Wire as WireType, CircuitComponent } from '../../types';
 import { COMPONENT_LIBRARY, GRID_SIZE } from '../../constants';
 import { useDelete } from '../../hooks/useDelete';
 import { useCircuit } from '../../context/CircuitContext';
 import { getProjectedPortPosition } from '../../services/circuitUtils';
+import type { WireVisibleSegment } from '../../services/wireVisuals';
 
 interface WireProps {
   wire: WireType;
   components: CircuitComponent[];
   isSelected?: boolean;
+  visibleSegments?: WireVisibleSegment[];
 }
 
-export const Wire: React.FC<WireProps> = ({ wire, components, isSelected }) => {
+export const Wire: React.FC<WireProps> = ({ wire, components, isSelected, visibleSegments }) => {
   const { isDeleteMode, deleteItem } = useDelete();
-  const { customDefinitions, activeTool } = useCircuit();
+  const { customDefinitions } = useCircuit();
 
   const sourceComp = components.find(c => c.id === wire.sourceComponentId);
   const destComp = components.find(c => c.id === wire.destComponentId);
@@ -78,7 +80,7 @@ export const Wire: React.FC<WireProps> = ({ wire, components, isSelected }) => {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      
+
       {/* Selection Highlight (Halo) */}
       {isSelected && (
           <polyline
@@ -94,31 +96,41 @@ export const Wire: React.FC<WireProps> = ({ wire, components, isSelected }) => {
       )}
 
       {/* Visual Wire */}
-      <polyline
-        points={pointsStr}
-        stroke={isSelected ? "#2563eb" : "#2563eb"} // blue-600
-        strokeWidth="3"
-        fill="none"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={`
-          transition-colors duration-150
-          ${isDeleteMode 
-            ? 'opacity-80 group-hover:stroke-red-500 group-hover:opacity-100' 
-            : 'opacity-80 hover:opacity-100 hover:stroke-blue-600'
-          }
-        `}
-      />
-      
-      {/* Endpoints */}
-      <circle 
-        cx={p1.x} cy={p1.y} r="4" 
-        className={`${isDeleteMode ? 'group-hover:fill-red-500' : 'fill-[#1d4ed8]'}`} 
-      />
-      <circle 
-        cx={p2.x} cy={p2.y} r="4" 
-        className={`${isDeleteMode ? 'group-hover:fill-red-500' : 'fill-[#1d4ed8]'}`} 
-      />
+      {visibleSegments && visibleSegments.length > 0 ? visibleSegments.map((segment, index) => (
+        <line
+          key={`${segment.from.x}-${segment.from.y}-${segment.to.x}-${segment.to.y}-${index}`}
+          x1={segment.from.x}
+          y1={segment.from.y}
+          x2={segment.to.x}
+          y2={segment.to.y}
+          stroke="#2563eb"
+          strokeWidth="3"
+          strokeLinecap="round"
+          className={`
+            transition-colors duration-150
+            ${isDeleteMode
+              ? 'opacity-80 group-hover:stroke-red-500 group-hover:opacity-100'
+              : 'opacity-80 hover:opacity-100 hover:stroke-blue-600'
+            }
+          `}
+        />
+      )) : (
+        <polyline
+          points={pointsStr}
+          stroke="#2563eb"
+          strokeWidth="3"
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`
+            transition-colors duration-150
+            ${isDeleteMode
+              ? 'opacity-80 group-hover:stroke-red-500 group-hover:opacity-100'
+              : 'opacity-80 hover:opacity-100 hover:stroke-blue-600'
+            }
+          `}
+        />
+      )}
     </g>
   );
 };

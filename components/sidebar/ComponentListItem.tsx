@@ -30,7 +30,7 @@ export const ComponentListItem: React.FC<ComponentListItemProps> = ({ comp, onAd
         <div className="ml-3 text-left pointer-events-none">
           <div className="text-sm font-semibold text-gray-800 dark:text-gray-200 group-hover:text-blue-700 dark:group-hover:text-blue-400">{comp.label}</div>
           <div className="text-[10px] text-gray-500 dark:text-gray-400 font-mono mt-0.5">
-            {comp.defaultProperties.model || 'Generic Model'}
+            {comp.defaultProperties.model || comp.defaultProperties.netName || comp.defaultProperties.voltage || 'Generic Model'}
           </div>
         </div>
       </button>

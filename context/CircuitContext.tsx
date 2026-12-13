@@ -63,6 +63,20 @@ export const CircuitProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setCustomDefinitions: state.setCustomDefinitions,
       reports: state.reports,
       setReports: state.setReports,
+      grids: state.grids,
+      setGrids: state.setGrids,
+      viewport: state.viewport,
+      setViewport: state.setViewport,
+      importedSpice: state.importedSpice,
+      setImportedSpice: state.setImportedSpice,
+      probeAliases: state.probeAliases,
+      setProbeAliases: state.setProbeAliases,
+      simulationConfig: simulation.simulationConfig,
+      updateSimulationConfig: simulation.updateSimulationConfig,
+      simulationResults: simulation.simulationResults,
+      simulationResultsFingerprint: simulation.simulationResultsFingerprint,
+      setSimulationResults: simulation.setSimulationResults,
+      setIsSimOverlayOpen: simulation.setIsSimOverlayOpen,
       setIsLoading: state.setIsLoading,
       clearHistory: state.clearHistory
   });
@@ -97,7 +111,10 @@ export const CircuitProvider: React.FC<{ children: React.ReactNode }> = ({ child
         case 'w': setActiveTool(ToolType.WIRE); break;
         case 'v': setActiveTool(ToolType.MOVE); break;
         case 'escape':
-          if (state.activeTool === ToolType.PROBE) simulation.stopProbing();
+          if (state.activeTool === ToolType.PROBE) {
+            simulation.stopProbing();
+            setActiveTool(ToolType.MOVE);
+          }
           else if (state.pendingComponent) state.setPendingComponent(null);
           else if (state.selectedComponentIds.length > 0) actions.selectComponent('', false);
           else setActiveTool(ToolType.MOVE); 

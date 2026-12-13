@@ -22,7 +22,7 @@ export const COMPONENT_LIBRARY: ComponentDefinition[] = [
     label: 'Capacitor',
     category: ComponentCategory.PRIMARY,
     symbol: 'capacitor',
-    defaultProperties: { capacitance: '10uF', voltage: '16V', v_max: '16' },
+    defaultProperties: { capacitance: '10uF', voltage: '16V', v_max: '16', ic: '' },
     ports: [{ id: '1', x: -20, y: 0 }, { id: '2', x: 20, y: 0 }],
     datasheet: { v_max: 16 }
   },
@@ -31,7 +31,7 @@ export const COMPONENT_LIBRARY: ComponentDefinition[] = [
     label: 'Inductor',
     category: ComponentCategory.PRIMARY,
     symbol: 'inductor',
-    defaultProperties: { inductance: '100mH', i_max: '0.5' },
+    defaultProperties: { inductance: '100mH', i_max: '0.5', ic: '' },
     ports: [{ id: '1', x: -40, y: 0 }, { id: '2', x: 40, y: 0 }],
     datasheet: { i_max: 0.5 }
   },
@@ -50,7 +50,7 @@ export const COMPONENT_LIBRARY: ComponentDefinition[] = [
     label: 'DC Voltage',
     category: ComponentCategory.PRIMARY,
     symbol: 'source_dc',
-    defaultProperties: { voltage: '5V' },
+    defaultProperties: { voltage: '5V', ac_magnitude: '0', ac_phase: '0' },
     ports: [{ id: 'plus', x: 0, y: -40 }, { id: 'minus', x: 0, y: 40 }]
   },
   {
@@ -112,6 +112,42 @@ export const COMPONENT_LIBRARY: ComponentDefinition[] = [
     symbol: 'gnd',
     defaultProperties: {},
     ports: [{ id: '1', x: 0, y: -20 }]
+  },
+  {
+    type: 'power_vcc',
+    label: 'VCC +12V',
+    category: ComponentCategory.PRIMARY,
+    symbol: 'power_port',
+    defaultProperties: { netName: 'VCC', voltage: '12' },
+    ports: [{ id: '1', x: 0, y: 20 }],
+    description: 'Global positive power rail'
+  },
+  {
+    type: 'power_vee',
+    label: 'VEE -12V',
+    category: ComponentCategory.PRIMARY,
+    symbol: 'power_port',
+    defaultProperties: { netName: 'VEE', voltage: '-12' },
+    ports: [{ id: '1', x: 0, y: 20 }],
+    description: 'Global negative power rail'
+  },
+  {
+    type: 'power_vdd',
+    label: 'VDD +5V',
+    category: ComponentCategory.PRIMARY,
+    symbol: 'power_port',
+    defaultProperties: { netName: 'VDD', voltage: '5' },
+    ports: [{ id: '1', x: 0, y: 20 }],
+    description: 'Global positive logic rail'
+  },
+  {
+    type: 'power_vss',
+    label: 'VSS -5V',
+    category: ComponentCategory.PRIMARY,
+    symbol: 'power_port',
+    defaultProperties: { netName: 'VSS', voltage: '-5' },
+    ports: [{ id: '1', x: 0, y: 20 }],
+    description: 'Global negative logic rail'
   },
   {
     type: 'nmos',

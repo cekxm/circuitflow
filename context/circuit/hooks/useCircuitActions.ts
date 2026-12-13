@@ -1,12 +1,14 @@
 
 import React, { useCallback, useRef, useEffect } from 'react';
 import { CircuitComponent, Wire, ComponentDefinition, ToolType, VirtualGrid, CircuitReport } from '../../../types';
-import { COMPONENT_LIBRARY } from '../../../constants';
+import { COMPONENT_LIBRARY, GRID_SIZE } from '../../../constants';
 import { supabaseService } from '../../../services/supabaseService';
 import { generateDesignator } from '../../../services/unique-naming/generator';
 import { ActionDeps } from '../circuitTypes';
-import { findAutoWirePath } from '../../../services/auto-wiring';
-import { calculatePortPosition, getPortDirection } from '../../../services/circuitUtils';
+import { calculatePortPosition } from '../../../services/circuitUtils';
+import { updateWiresForComponentMovement } from '../../../services/wireMovement';
+import { createSchematicRouteRequest, schematicRouter } from '../../../services/routing';
+import { normalizeRedundantWires } from '../../../services/wireNormalization';
 
 export const useCircuitActions = (deps: ActionDeps) => {
     const { 
@@ -102,6 +104,32 @@ export const useCircuitActions = (deps: ActionDeps) => {
         });
     }, [setComponents]);
 
+    const moveComponents = useCallback((updates: { id: string, updates: Partial<CircuitComponent> }[]) => {
+        const updateMap = new Map(updates.map(update => [update.id, update.updates]));
+        const previousComponents = componentsRef.current;
+        const nextComponents = previousComponents.map(component => {
+            const update = updateMap.get(component.id);
+            return update ? { ...component, ...update } : component;
+        });
+        const hasPositionChange = updates.some(update =>
+            update.updates.x !== undefined || update.updates.y !== undefined
+        );
+
+        componentsRef.current = nextComponents;
+        setComponents(nextComponents);
+
+        if (hasPositionChange) {
+            const definitions = [...COMPONENT_LIBRARY, ...customDefinitions];
+            setWires(prev => updateWiresForComponentMovement({
+                wires: prev,
+                previousComponents,
+                nextComponents,
+                definitions,
+                gridSize: GRID_SIZE
+            }));
+        }
+    }, [customDefinitions, setComponents, setWires]);
+
     const deleteComponent = useCallback((id: string) => {
         saveSnapshot();
         setComponents(prev => {
@@ -152,7 +180,7 @@ export const useCircuitActions = (deps: ActionDeps) => {
                  w.destComponentId === wireData.sourceComponentId && w.destPortId === wireData.sourcePortId) 
             );
             if (exists) return prev;
-            return [...prev, { id: crypto.randomUUID(), ...wireData }];
+            return normalizeRedundantWires([...prev, { id: crypto.randomUUID(), ...wireData }]).wires;
         });
         saveSnapshot();
     }, [saveSnapshot, setWires]);
@@ -202,23 +230,20 @@ export const useCircuitActions = (deps: ActionDeps) => {
                     continue;
                 }
 
-                const startDirection = getPortDirection(sourceComp, wire.sourcePortId, allDefs);
-                const endDirection = getPortDirection(destComp, wire.destPortId, allDefs);
-
                 // Use the wires we have ALREADY re-routed as obstacles to prevent overlaps
-                const points = findAutoWirePath({
-                    start,
-                    end,
-                    startDirection,
-                    endDirection,
+                const routeResult = schematicRouter.route(createSchematicRouteRequest({
                     components: currentComponents,
                     definitions: allDefs,
+                    startComponentId: sourceComp.id,
+                    startPortId: wire.sourcePortId,
+                    destComponentId: destComp.id,
+                    destPortId: wire.destPortId,
                     existingWires: newWires // Pass already processed wires as obstacles
-                });
+                }));
 
-                newWires.push({ ...wire, points });
+                newWires.push({ ...wire, points: routeResult.status === 'routed' ? routeResult.path : [] });
             }
-            return newWires;
+            return normalizeRedundantWires(newWires).wires;
         });
         saveSnapshot();
     }, [customDefinitions, setWires, saveSnapshot]);
@@ -233,7 +258,7 @@ export const useCircuitActions = (deps: ActionDeps) => {
     }, [setReports]);
 
     return {
-        addComponent, registerComponent, updateComponent, updateComponents, deleteComponent,
+        addComponent, registerComponent, updateComponent, updateComponents, moveComponents, deleteComponent,
         deleteWire, selectComponent, setSelection, removeSelection, addWire, rotateSelected,
         addGrid, removeGrid, addReport, deleteReport,
         selectWire, updateWire, redesignCircuit,

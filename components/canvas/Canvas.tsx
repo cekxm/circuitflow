@@ -13,6 +13,8 @@ import { WireLayer } from './layers/WireLayer';
 import { ComponentLayer } from './layers/ComponentLayer';
 import { SelectionOverlay } from './layers/SelectionOverlay';
 import { ProbeHighlightLayer } from './layers/ProbeHighlightLayer';
+import { ProbePreviewLayer } from './layers/ProbePreviewLayer';
+import { ProbeAliasLayer } from './layers/ProbeAliasLayer';
 import { GridGuideLayer } from './layers/GridGuideLayer';
 import { BoundingBoxLayer } from './layers/BoundingBoxLayer';
 import { SymbolShape } from './SymbolShape';
@@ -37,7 +39,9 @@ export const Canvas: React.FC = () => {
     pendingComponent,
     customDefinitions,
     canvasRef: contextCanvasRef,
-    showBoundingBoxes
+    showBoundingBoxes,
+    setActiveTool,
+    probePreview
   } = useCircuit();
   
   const svgRef = useRef<SVGSVGElement>(null);
@@ -68,6 +72,7 @@ export const Canvas: React.FC = () => {
       isDraggingWire,
       hoveredWireSegment,
       hoveredObject,
+      hoveredProbeWireId,
       autoWireStart
   } = useCanvasEvents(svgRef);
 
@@ -97,7 +102,7 @@ export const Canvas: React.FC = () => {
 
       if (activeTool === ToolType.MOVE) return 'default';
       if (activeTool === ToolType.DELETE) return 'pointer';
-      if (activeTool === ToolType.PROBE) return 'help'; 
+      if (activeTool === ToolType.PROBE) return 'crosshair';
       return 'default';
   };
 
@@ -153,10 +158,14 @@ export const Canvas: React.FC = () => {
            <ProbeHighlightLayer 
                 components={components}
                 hoveredObject={hoveredObject}
+                hoveredWireId={hoveredProbeWireId}
                 probeMode={probeMode}
                 probeStart={probeStart ? {x: probeStart.x, y: probeStart.y} : null}
                 probeEnd={probeEnd}
            />
+
+           <ProbePreviewLayer preview={probePreview} />
+           <ProbeAliasLayer />
 
            {/* Auto Wire Highlight */}
            {autoWireStart && (() => {
@@ -197,6 +206,7 @@ export const Canvas: React.FC = () => {
                 onSelect={(variable) => {
                     addVariableToActivePane(variable);
                     stopProbing();
+                    setActiveTool(ToolType.MOVE);
                 }}
            />
       )}

@@ -1,8 +1,8 @@
 
 import { CircuitComponent } from '../../../types';
 import { COMPONENT_LIBRARY } from '../../../constants';
-import { calculatePortPosition, getPortDirection } from '../../../services/circuitUtils';
-import { findAutoWirePath } from '../../../services/auto-wiring';
+import { calculatePortPosition } from '../../../services/circuitUtils';
+import { createSchematicRouteRequest, schematicRouter } from '../../../services/routing';
 import { calculateGridPosition } from '../../../services/grid';
 import { findComponent, getComponentDefinition, CircuitActions, CircuitContextRefs } from './utils';
 
@@ -133,26 +133,29 @@ export const handleConnectComponents = (
         const end = calculatePortPosition(targetComp, args.targetPort, allDefinitions);
 
         if (start && end) {
-            // Calculate directions
-            const startDirection = getPortDirection(sourceComp, args.sourcePort, allDefinitions);
-            const endDirection = getPortDirection(targetComp, args.targetPort, allDefinitions);
-
-            const points = findAutoWirePath({
-                start, 
-                end, 
-                startDirection,
-                endDirection,
+            const routeResult = schematicRouter.route(createSchematicRouteRequest({
                 components: allComponents, 
                 definitions: allDefinitions,
+                startComponentId: sourceComp.id,
+                startPortId: args.sourcePort,
+                destComponentId: targetComp.id,
+                destPortId: args.targetPort,
                 existingWires: refs.wires 
-            });
+            }));
+
+            if (routeResult.status === 'failed') {
+                return {
+                    error: 'Automatic routing failed.',
+                    details: routeResult.diagnostics.map(diagnostic => diagnostic.message).join(' ')
+                };
+            }
 
             actions.addWire({
                 sourceComponentId: sourceComp.id,
                 sourcePortId: args.sourcePort,
                 destComponentId: targetComp.id,
                 destPortId: args.targetPort,
-                points
+                points: routeResult.path
             });
             return { message: `Connected ${sourceComp.designator}:${args.sourcePort} to ${targetComp.designator}:${args.targetPort}` };
         } else {

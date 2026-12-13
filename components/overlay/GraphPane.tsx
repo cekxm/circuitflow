@@ -18,6 +18,7 @@ interface GraphPaneProps {
 export const GraphPane: React.FC<GraphPaneProps> = ({ paneId }) => {
   const {
     graphPanes,
+    setActivePaneId,
     simulationResults,
     splitGraphPane,
     deleteGraphPane,
@@ -76,6 +77,7 @@ export const GraphPane: React.FC<GraphPaneProps> = ({ paneId }) => {
   return (
     <div
       className="w-full h-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 relative group flex flex-col overflow-hidden"
+      onMouseDown={() => setActivePaneId(paneId)}
       onContextMenu={handleContextMenu}
     >
       <GraphPaneHeader 

@@ -1,0 +1,29 @@
+* Third-order Butterworth active low-pass, fc = 100 Hz, passband gain = 2
+* Stage 1: Sallen-Key with Q = 1 and gain K = 2
+* Stage 2: buffered first-order RC section at the same pole frequency
+* CircuitFlow folds the simple VCC/VEE DC sources below into T-style power ports.
+V1 in 0 DC 0 AC 1
+VCC vcc 0 DC 12
+VEE vee 0 DC -12
+
+R1 in a 15.915k
+R2 a p 15.915k
+C1 a n2 100n
+C2 p 0 100n
+Rf n2 fb 100k
+Rg fb 0 100k
+XU1 p fb vcc vee n2 LM741
+
+R3 n2 b 15.915k
+C3 b 0 100n
+XU2 b out vcc vee out LM741
+
+.AC DEC 100 1 10k
+.PRINT AC VDB(out)
+
+.SUBCKT LM741 1 2 3 4 5
+Rin 1 2 2Meg
+E1 6 0 1 2 100k
+Rout 6 5 75
+.ENDS LM741
+.END

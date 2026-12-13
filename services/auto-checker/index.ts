@@ -4,12 +4,14 @@ import { DesignIssue } from './types';
 import { checkGround } from './checks/ground';
 import { checkFloatingNodes } from './checks/connectivity';
 import { checkVoltageSources } from './checks/voltage';
+import { checkPowerPorts } from './checks/power';
 import { validateCircuit } from '../modelValidation';
 
 const CHECKS = [
     checkGround,
     checkFloatingNodes,
-    checkVoltageSources
+    checkVoltageSources,
+    checkPowerPorts
 ];
 
 export const runAutoCheck = (

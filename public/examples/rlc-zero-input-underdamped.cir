@@ -1,0 +1,11 @@
+* Second-order series RLC, zero-input underdamped response
+* C1 starts at 1 V; V1 is held at 0 V. Rcrit = 200 ohm for L=10 mH, C=1 uF.
+V1 in 0 PULSE(0 0 0 1n 1n 1 2)
+R1 in n1 10
+L1 n1 out 10m
+C1 out 0 1u IC=1
+
+.ic V(out)=1
+.tran 1u 10ms 0 1u uic
+.print tran v(out) v(in) i(V1)
+.end

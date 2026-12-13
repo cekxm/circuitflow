@@ -1,6 +1,6 @@
 
 import React, { useState, useRef, useEffect } from 'react';
-import { Play, Settings2, FileCode, TerminalSquare, Sparkles, FlaskConical, ChevronDown, Wrench, MessageSquare, FileText, CheckCircle2, Wand2 } from 'lucide-react';
+import { Play, Settings2, FileCode, TerminalSquare, Sparkles, FlaskConical, ChevronDown, Wrench, MessageSquare, FileText, CheckCircle2, Wand2, Activity, ListFilter } from 'lucide-react';
 import { useCircuit } from '../../../context/CircuitContext';
 import { useSimulationRunner } from '../../../hooks/useSimulationRunner';
 import { useAgent } from '../../../hooks/useAgent';
@@ -11,13 +11,25 @@ import { CodeEditor } from '../../ui/CodeEditor';
 import { Modal } from '../../ui/Modal';
 import { getSimulationDirective } from '../../../simulation/control';
 import { ReportModal } from '../../reports/ReportModal';
+import { ProbeListModal } from '../../modals/ProbeListModal';
 
 interface SimulationControlsProps {
     saveName: string;
 }
 
 export const SimulationControls: React.FC<SimulationControlsProps> = ({ saveName }) => {
-  const { simulationConfig, components, wires, customDefinitions, setIsLabOpen, isLabOpen, reports, redesignCircuit } = useCircuit();
+  const {
+    simulationConfig,
+    simulationResults,
+    setIsSimOverlayOpen,
+    components,
+    wires,
+    customDefinitions,
+    setIsLabOpen,
+    isLabOpen,
+    reports,
+    redesignCircuit
+  } = useCircuit();
   const { isSimulating, executeSimulation } = useSimulationRunner();
   const { sendMessage, setIsOpen, isOpen: isAgentOpen, setAgentMode } = useAgent();
   
@@ -26,6 +38,7 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({ saveName
   const [isSimModalOpen, setIsSimModalOpen] = useState(false);
   const [isCodeModalOpen, setIsCodeModalOpen] = useState(false);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [isProbeListOpen, setIsProbeListOpen] = useState(false);
   
   // Dropdown States
   const [isToolsOpen, setIsToolsOpen] = useState(false);
@@ -224,7 +237,15 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({ saveName
           <div className="h-8 w-px bg-gray-300 dark:bg-gray-700 mx-1" />
 
           {/* Run Actions */}
-          <div className="flex items-center">
+          <div className="flex items-center gap-2">
+             <button
+                 onClick={() => setIsSimOverlayOpen(true)}
+                 disabled={!simulationResults}
+                 className="p-2 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                 title={simulationResults ? 'Open Simulation Results' : 'Run a simulation to create results'}
+             >
+                 <Activity className="w-5 h-5" />
+             </button>
              <button 
                  onClick={handleRunClick}
                  className={`flex items-center space-x-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-l-md transition-all shadow-sm hover:shadow active:scale-95 border-r border-green-700 ${isSimulating ? 'opacity-70 cursor-wait' : ''}`}
@@ -249,6 +270,14 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({ saveName
                  title="Configure Simulation Settings"
              >
                  <Settings2 className="w-4 h-4" />
+             </button>
+             <button
+                 onClick={() => setIsProbeListOpen(true)}
+                 disabled={!simulationResults}
+                 className="p-2 rounded-md text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                 title={simulationResults ? 'Manage Probe List' : 'Run a simulation to manage probes'}
+             >
+                 <ListFilter className="w-5 h-5" />
              </button>
           </div>
         </div>
@@ -275,6 +304,11 @@ export const SimulationControls: React.FC<SimulationControlsProps> = ({ saveName
         <ReportModal 
             isOpen={isReportModalOpen} 
             onClose={() => setIsReportModalOpen(false)} 
+        />
+
+        <ProbeListModal
+          isOpen={isProbeListOpen}
+          onClose={() => setIsProbeListOpen(false)}
         />
     </>
   );

@@ -56,6 +56,7 @@ export const useCanvasEvents = (svgRef: React.RefObject<SVGSVGElement>) => {
       wiringStart: interaction.wiringStart,
       wirePoints: interaction.wirePoints,
       hoveredObject: interaction.hoveredObject,
+      hoveredProbeWireId: interaction.hoveredProbeWireId,
       hoveredWireSegment: interaction.hoveredWireSegment,
       autoWireStart: interaction.autoWireStart,
       isPanning: interaction.isPanning,

@@ -14,7 +14,16 @@ export const getSimulationDirective = (config: SimulationConfig | null): string 
         const step = config.transient.stepTime || '10us';
         const stop = config.transient.stopTime || '10ms';
         const start = config.transient.startTime || '0';
-        return `.TRAN ${step} ${stop} ${start}`;
+        const args = [step, stop, start];
+        if (config.transient.maxStep?.trim()) args.push(config.transient.maxStep.trim());
+        if (config.transient.uic) args.push('UIC');
+        return `.TRAN ${args.join(' ')}`;
+    } else if (config.type === 'AC') {
+        const variation = config.ac?.variation || 'DEC';
+        const points = config.ac?.points || '50';
+        const start = config.ac?.start || '10';
+        const stop = config.ac?.stop || '10k';
+        return `.AC ${variation} ${points} ${start} ${stop}`;
     } else if (config.type === 'DC') {
         const src = config.dc.source || 'V1';
         const start = config.dc.start || '0';

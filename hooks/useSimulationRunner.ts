@@ -3,6 +3,7 @@ import { useState, useCallback } from 'react';
 import { useCircuit } from '../context/CircuitContext';
 import { startSimulation } from '../simulation/control';
 import { SimulationConfig } from '../types';
+import { calculateCircuitFingerprint } from '../services/projectFile';
 
 export const useSimulationRunner = () => {
   const { 
@@ -25,7 +26,11 @@ export const useSimulationRunner = () => {
               definitions: customDefinitions 
           });
 
-          setSimulationResults(result.data, result.netlistInfo);
+          setSimulationResults(
+            result.data,
+            result.netlistInfo,
+            calculateCircuitFingerprint(components, wires, config, customDefinitions)
+          );
           setIsSimOverlayOpen(true);
           
       } catch (e: any) {

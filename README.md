@@ -10,16 +10,17 @@
 - **Infinite Canvas:** Pan and zoom freely to build large circuits.
 - **Orthogonal Auto-Wiring:** Intelligent A* pathfinding algorithm routes wires neatly around components using Manhattan geometry.
 - **Smart Component Library:** Includes basic passives (R, L, C), sources (DC, Pulse, Current), and real-world semiconductors (BJT, MOSFET, Diodes, OpAmps).
-- **Shortcuts:** Quick-add (`Shift+A`), Wire (`W`), Move (`M`), Probe (`P`).
+- **Shortcuts:** Quick-add (`Shift+A`), Wire (`W`), Move (`M`).
 
 ### ⚡ SPICE Simulation
 - **Browser-Based Engine:** Runs **ngspice** directly in the browser using WebAssembly. No backend required for simulation.
 - **Analysis Modes:**
   - **Transient Analysis (.TRAN):** Time-domain simulation.
+  - **AC Sweep (.AC):** Frequency-domain magnitude response.
   - **DC Sweep (.DC):** Parameter sweeping.
   - **Operating Point (.OP):** Static bias point calculation.
 - **Lab Workbench:** Virtual oscilloscope and data table for analyzing results.
-- **Visual Probing:** Click any node to plot voltage, or any component to plot current/power.
+- **Visual Probing:** Start a probe from the toolbar or a result-pane Y-axis, then click a wire/pin for voltage, or a component for current/power.
 
 ### 🤖 AI Co-Pilot (CircuitAI)
 Powered by **Google Gemini 2.5**, the integrated agent acts as an engineering assistant:
@@ -77,8 +78,19 @@ Powered by **Google Gemini 2.5**, the integrated agent acts as an engineering as
 ### Simulating
 1.  Click the **Run** button in the top right.
 2.  By default, it runs a Transient analysis.
-3.  Click the **Probe** tool (`P`) and click on a wire to see its voltage trace in the graph panel.
-4.  Click on a component to see detailed current/power metrics.
+3.  Open **Simulation Results**, click the Y-axis `+`, and choose a probe type. Alternatively, click the toolbar Probe icon and select a probe mode.
+4.  For voltage, click any wire or pin; drag between two points for a differential voltage. For current and component details, click a component body.
+
+### RLC Teaching Workflow
+- Import SPICE netlist: `public/examples/rlc-zero-input-underdamped.cir`
+- Step-by-step response and damping guide: [`docs/RLC_TRANSIENT_WORKFLOW.md`](docs/RLC_TRANSIENT_WORKFLOW.md)
+- Save/import the editable project as `.circuitflow.json`; simulation results are excluded by default.
+
+### Active Op-Amp Filter Workflow
+- 100 Hz third-order Butterworth design and verified AC result: [`docs/ACTIVE_THIRD_ORDER_LOWPASS_100HZ.md`](docs/ACTIVE_THIRD_ORDER_LOWPASS_100HZ.md)
+- Both `.cir` examples live in `public/examples/`; LM741/LF356 instances and `.AC` sweeps can be imported directly.
+- VCC/VEE/VDD/VSS T-style power ports generate one shared implicit DC rail per used net.
+- Probe Manager can hide power/flux vectors by default, rename signals such as `vout`, and label them on the canvas.
 
 ### Using the AI Agent
 1.  Click the "CircuitAI" button in the toolbar.

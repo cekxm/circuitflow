@@ -1,8 +1,95 @@
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, RotateCw, Trash2 } from 'lucide-react';
 import { useCircuit } from '../../context/CircuitContext';
 import { COMPONENT_LIBRARY } from '../../constants';
+import {
+  getComponentDisplayOptions,
+  getPrimaryComponentParameter,
+  validateComponentDesignator
+} from '../../services/componentDisplay';
+
+const PROPERTY_LABELS: Record<string, string> = {
+  ic: 'Initial Condition',
+  netName: 'Power Net',
+  p_max: 'Maximum Power',
+  v_max: 'Maximum Voltage',
+  i_max: 'Maximum Current'
+};
+
+const getPropertyUnit = (key: string, symbol: string): string | null => {
+  if (key === 'ic') return symbol === 'inductor' ? 'A' : 'V';
+  if (key === 'resistance') return 'Ω';
+  if (key === 'capacitance') return 'F';
+  if (key === 'inductance') return 'H';
+  if (key === 'voltage') return 'V';
+  if (key === 'current') return 'A';
+  return null;
+};
+
+interface ComponentNameEditorProps {
+  componentId: string;
+  designator: string;
+  components: ReturnType<typeof useCircuit>['components'];
+  updateComponent: ReturnType<typeof useCircuit>['updateComponent'];
+  saveSnapshot: () => void;
+}
+
+const ComponentNameEditor: React.FC<ComponentNameEditorProps> = ({
+  componentId,
+  designator,
+  components,
+  updateComponent,
+  saveSnapshot
+}) => {
+  const [value, setValue] = useState(designator);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setValue(designator);
+    setError(null);
+  }, [componentId, designator]);
+
+  const commit = () => {
+    const next = value.trim();
+    if (next === designator) {
+      setError(null);
+      return;
+    }
+    const validationError = validateComponentDesignator(next, componentId, components);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    updateComponent(componentId, { designator: next });
+    setError(null);
+  };
+
+  return (
+    <div className="space-y-1">
+      <label className="text-xs font-medium text-gray-500 dark:text-gray-400">Name</label>
+      <input
+        type="text"
+        value={value}
+        onFocus={saveSnapshot}
+        onChange={(event) => {
+          setValue(event.target.value);
+          setError(null);
+        }}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur();
+        }}
+        aria-invalid={error !== null}
+        className={`w-full px-2 py-1.5 text-sm bg-gray-50 dark:bg-gray-800 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500/50 text-gray-700 dark:text-gray-300 font-mono transition-all ${
+          error ? 'border-red-400 dark:border-red-600' : 'border-gray-200 dark:border-gray-700 focus:border-blue-500'
+        }`}
+      />
+      {error && <p className="text-[11px] text-red-500">{error}</p>}
+    </div>
+  );
+};
 
 export const PropertyPanel: React.FC = () => {
   const { 
@@ -26,6 +113,15 @@ export const PropertyPanel: React.FC = () => {
               customDefinitions.find(c => c.type === component.definitionType);
               
   if (!def) return null;
+
+  const displayOptions = getComponentDisplayOptions(component);
+  const primaryParameter = getPrimaryComponentParameter(component, def);
+  const updateDisplayOptions = (updates: Partial<typeof displayOptions>) => {
+    saveSnapshot();
+    updateComponent(component.id, {
+      displayOptions: { ...displayOptions, ...updates }
+    });
+  };
 
   const handlePropChange = (key: string, value: string) => {
      updateComponent(component.id, {
@@ -70,6 +166,40 @@ export const PropertyPanel: React.FC = () => {
 
             <hr className="border-gray-100 dark:border-gray-800" />
 
+            <div className="space-y-4">
+              <h3 className="text-xs uppercase font-bold text-gray-400 dark:text-gray-500 tracking-wider">Identity & Display</h3>
+              <ComponentNameEditor
+                componentId={component.id}
+                designator={component.designator}
+                components={components}
+                updateComponent={updateComponent}
+                saveSnapshot={saveSnapshot}
+              />
+              <label className="flex items-center justify-between gap-3 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                <span>
+                  Show primary parameter
+                  {primaryParameter && <span className="ml-2 font-mono text-xs text-gray-400">{primaryParameter.value}</span>}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={displayOptions.showParameters}
+                  onChange={(event) => updateDisplayOptions({ showParameters: event.target.checked })}
+                  className="h-4 w-4 accent-blue-600"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 text-sm text-gray-700 dark:text-gray-300 cursor-pointer">
+                <span>Show component type</span>
+                <input
+                  type="checkbox"
+                  checked={displayOptions.showType}
+                  onChange={(event) => updateDisplayOptions({ showType: event.target.checked })}
+                  className="h-4 w-4 accent-blue-600"
+                />
+              </label>
+            </div>
+
+            <hr className="border-gray-100 dark:border-gray-800" />
+
             {/* Transform Controls */}
              <div>
                 <div className="flex justify-between items-center mb-3">
@@ -105,11 +235,8 @@ export const PropertyPanel: React.FC = () => {
                     {Object.entries(component.properties).map(([key, val]) => (
                         <div key={key} className="space-y-1">
                              <label className="text-xs font-medium text-gray-500 dark:text-gray-400 capitalize flex justify-between">
-                                {key}
-                                {/* Optional: Add units hint based on key */}
-                                {['resistance'].includes(key) && <span className="opacity-50 font-normal">Ω</span>}
-                                {['capacitance'].includes(key) && <span className="opacity-50 font-normal">F</span>}
-                                {['voltage'].includes(key) && <span className="opacity-50 font-normal">V</span>}
+                                {PROPERTY_LABELS[key] || key}
+                                {getPropertyUnit(key, def.symbol) && <span className="opacity-50 font-normal">{getPropertyUnit(key, def.symbol)}</span>}
                              </label>
                              <input 
                                 type="text"
